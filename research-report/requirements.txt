@@ -1,0 +1,12 @@
+torch
+torchaudio
+numpy
+soundfile
+sentencepiece
+rapidfuzz
+wandb
+jiwer
+matplotlib
+safetensors
+pyctcdecode
+kenlm

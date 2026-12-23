@@ -1,0 +1,121 @@
+\documentclass[11pt]{article}
+% Use \usepackage[final]{acl} for a non-anonymous version.
+\usepackage[review]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{url}
+
+\title{Comparing CTC and Transformer Decoders for Low-Resource Speech Recognition}
+\author{Anonymous author(s)}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+% TODO: Summarize the research question, datasets, methods and verified results.
+We investigate how connectionist temporal classification (CTC) and
+Transformer-based decoding compare for speech recognition in a low-resource
+language. We use a shared Conformer encoder and compare CTC-only,
+attention-only, and joint training from scratch. Experiments on Welsh are
+complemented by an English LibriSpeech comparison. Results and conclusions
+will be finalized after the remaining experiments and evaluation checks.
+\end{abstract}
+
+\section{Introduction}
+% TODO: Motivate the task and define resource availability precisely.
+This project asks how CTC and Transformer decoders compare when supervised
+speech data is limited. We study training objectives and inference procedures
+under a common encoder architecture.
+
+% TODO: State contributions only after the experiments are finalized.
+
+\section{Background and Related Work}
+% TODO: Add verified citations for CTC, attention-based ASR, Conformer,
+% Common Voice, LibriSpeech, and language-model-assisted decoding.
+\subsection{CTC and Attention-Based Recognition}
+\subsection{Speech Recognition for Low-Resource Languages}
+\subsection{Joint Training and Decoding}
+
+\section{Experimental Setup}
+\subsection{Datasets}
+Welsh experiments use the Common Voice 27 scripted Welsh training split,
+containing approximately 11.6 hours of audio. The English comparison uses
+LibriSpeech train-clean-100, containing approximately 100.6 hours. Dataset,
+recording, and language differences complicate direct attribution to resource
+availability. The English runs are in progress.
+
+% TODO: Add exact split counts, durations, preprocessing and dataset citations.
+
+\subsection{Architecture and Training}
+All systems use a Conformer encoder initialized from scratch and character-level
+tokenization. The three training objectives are CTC, autoregressive Transformer
+cross-entropy, and a weighted combination of the two.
+% TODO: Detail architecture, loss reductions, optimizer, seeds and schedules.
+\begin{equation}
+\mathcal{L}_{\mathrm{joint}} =
+\lambda\mathcal{L}_{\mathrm{CTC}} +
+(1-\lambda)\mathcal{L}_{\mathrm{att}},
+\end{equation}
+where $\lambda=0.5$ in the joint training experiment.
+
+\subsection{Decoding and Evaluation}
+We compare CTC and Transformer decoding with two-pass hybrid decoding. We also
+consider an external KenLM language model. Word error rate (WER) and character
+error rate (CER) are reported on held-out test sets.
+% TODO: Document beam widths, token pruning, validation selection and normalization.
+% TODO: Describe the Bangor LM provenance and potential Common Voice overlap.
+
+\section{Results}
+\subsection{Welsh}
+\begin{table}[t]
+\centering
+\begin{tabular}{llrr}
+\toprule
+Training & Decoding & WER & CER \\
+\midrule
+CTC & CTC greedy & 81.68 & 32.71 \\
+Attention & Attention greedy & 124.23 & 81.31 \\
+Joint & CTC greedy & 79.57 & 31.39 \\
+Joint & Attention greedy & 76.94 & 33.35 \\
+Joint & Two-pass hybrid & 77.62 & 30.58 \\
+\bottomrule
+\end{tabular}
+\caption{Preliminary Welsh test error rates (\%). The joint hybrid uses
+10\% CTC and 90\% attention in two-pass rescoring, selected on validation.}
+\label{tab:welsh}
+\end{table}
+% TODO: Audit decoding implementations and reproduce reported scores.
+
+\subsection{English}
+% TODO: Add 40-epoch results on test-clean and test-other when runs finish.
+
+\section{Analysis}
+\subsection{Training Objective and Decoder}
+% TODO: Compare model outputs, WER, CER, and optimization behavior.
+\subsection{External Language Model}
+% TODO: Separate external-LM results and discuss possible test-text overlap.
+\subsection{Data Availability}
+% TODO: Consider matched-hour English subsets and multiple seeds.
+
+\section{Limitations}
+Welsh Common Voice and English LibriSpeech differ in language, domain, speakers,
+recording conditions, transcript conventions, and amount of audio. Their
+comparison cannot isolate language-resource effects. Current results use a
+single training run per condition and require further verification.
+% TODO: Add decoding collapse, beam settings, uncertainty, and reproducibility.
+
+\section{Ethics Statement}
+% TODO: Describe consent, data licenses, privacy, and potential harms.
+
+\section{Conclusion}
+% TODO: Write after results are verified.
+
+% Uncomment after adding citations and bibliography entries.
+% \bibliographystyle{acl_natbib}
+% \bibliography{references}
+\end{document}
