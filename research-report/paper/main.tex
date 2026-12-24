@@ -17,13 +17,16 @@
 \begin{document}
 \maketitle
 \begin{abstract}
-% TODO: Summarize the research question, datasets, methods and verified results.
 We investigate how connectionist temporal classification (CTC) and
-Transformer-based decoding compare for speech recognition in a low-resource
-language. We use a shared Conformer encoder and compare CTC-only,
-attention-only, and joint training from scratch. Experiments on Welsh are
-complemented by an English LibriSpeech comparison. Results and conclusions
-will be finalized after the remaining experiments and evaluation checks.
+Transformer-based decoding compare for low-resource speech recognition.
+Using a common Conformer encoder architecture, we train CTC-only,
+attention-only, and joint CTC/attention models from scratch on 11.6 hours of
+Welsh Common Voice speech. On the Welsh test set, CTC beam decoding yields
+82.54\% word error rate (WER), while two-pass decoding of the joint model
+yields 77.62\%. With an external language model, these scores decrease to
+72.01\% and 69.11\%, respectively. Attention-only beam search frequently
+terminates early and requires further investigation. English LibriSpeech
+experiments with more training data are in progress.
 \end{abstract}
 
 \section{Introduction}
@@ -34,28 +37,153 @@ under a common encoder architecture.
 
 % TODO: State contributions only after the experiments are finalized.
 
+In automatic speech recognition (ASR), the input is a sequence of acoustic
+features, whereas the target is a sequence of text tokens. These sequences
+generally differ in length, and training data commonly provides an
+utterance-level transcript without specifying which acoustic frames correspond
+to each token. The relationship also varies across speakers and utterances
+because speech units have different durations. ASR models must therefore learn
+to relate the acoustic input to the output sequence under incomplete alignment
+supervision.
+
+At inference, CTC and attention-based encoder--decoder models handle this
+relationship differently. CTC produces frame-level predictions, including a
+blank token, and converts them into a transcript by merging consecutive
+repetitions and removing blanks. It does not require a separate alignment
+between audio frames and transcript tokens as input. An attention-based decoder
+instead predicts one token at a time, using the previously generated tokens and
+attending to the encoder representations. These differences motivate our
+comparison of their training objectives and decoding behavior.
+
 \section{Background and Related Work}
 % TODO: Add verified citations for CTC, attention-based ASR, Conformer,
 % Common Voice, LibriSpeech, and language-model-assisted decoding.
-\subsection{CTC and Attention-Based Recognition}
-\subsection{Speech Recognition for Low-Resource Languages}
-\subsection{Joint Training and Decoding}
+\subsection{Connectionist Temporal Classification}
+Connectionist temporal classification (CTC) predicts a distribution over
+tokens and a blank symbol at each encoder frame. A frame-level alignment is
+converted into a transcript by merging consecutive repeated tokens and
+removing blanks. Thus, multiple frame-level predictions can correspond to the
+same transcript. For example, both \texttt{c c a t} and
+\texttt{c $\epsilon$ a t} produce \texttt{cat}, where $\epsilon$ denotes
+the blank symbol. The probability assigned to \texttt{cat} includes the
+probabilities of both predictions and every other compatible alignment.
+
+Given acoustic input $x$ and its correct transcript $y$, CTC assigns the
+transcript the sum of the probabilities of all compatible frame-level
+alignments. Its training objective is the negative log-likelihood
+\citep{graves2006ctc}:
+\begin{equation}
+\mathcal{L}_{\mathrm{CTC}}=-\log P_{\mathrm{CTC}}(y\mid x).
+\end{equation}
+For instance, transcript probabilities of $0.8$ and $0.1$ correspond to losses
+of approximately $0.22$ and $2.30$, respectively. Higher probability assigned
+to the correct transcript therefore produces a lower loss.
+
+The number of possible alignments grows rapidly with sequence length. CTC uses
+dynamic programming to combine probabilities of partial alignments as it
+processes the frames, efficiently computing the sum without enumerating every
+complete alignment \citep{graves2006ctc}.
+
+\subsection{Attention-Based Recognition}
+Attention-based encoder--decoder models predict the transcript one token at a
+time. At each step, the decoder conditions on the previous tokens and attends
+to the acoustic representations produced by the encoder. Given input $x$ and
+transcript $y=(y_1,\ldots,y_U)$, including an end-of-sequence token, the
+autoregressive probability and training loss are
+\begin{equation}
+P_{\mathrm{att}}(y\mid x)
+=\prod_{u=1}^{U} P(y_u\mid y_{<u},x),
+\end{equation}
+\begin{equation}
+\mathcal{L}_{\mathrm{att}}=-\log P_{\mathrm{att}}(y\mid x).
+\end{equation}
+During training, the decoder is conditioned on the preceding reference tokens,
+a procedure known as teacher forcing. At inference, it uses its own predictions
+and can generate a transcript using greedy or beam search.
+
+Early attention-based ASR systems such as Listen, Attend and Spell used a
+recurrent encoder and decoder to transcribe speech directly
+\citep{chan2016listen}. Subsequent work applied Transformer architectures to
+speech recognition \citep{dong2018speech}. At a much larger scale, Whisper
+trained a Transformer encoder--decoder on 680,000 hours of weakly supervised
+multilingual and multitask audio, demonstrating strong zero-shot
+generalization \citep{radford2023robust}. These results demonstrate the
+potential of attention-based models with substantial training data. They do
+not, by themselves, establish that attention is more effective than CTC under
+matched data and model conditions.
+
+Joint CTC/attention systems combine the objectives during training and can
+combine their scores during decoding \citep{watanabe2017hybrid}. This provides
+a direct point of comparison for our joint model, alongside systems trained
+with either objective alone.
 
 \section{Experimental Setup}
 \subsection{Datasets}
-Welsh experiments use the Common Voice 27 scripted Welsh training split,
-containing approximately 11.6 hours of audio. The English comparison uses
-LibriSpeech train-clean-100, containing approximately 100.6 hours. Dataset,
-recording, and language differences complicate direct attribution to resource
-availability. The English runs are in progress.
+Our primary experiments use the Common Voice 27 scripted Welsh training split
+\citep{ardila2020common},
+containing 8,044 recordings and approximately 11.6 hours of audio. Its
+development and test splits contain 5,407 and 5,417 recordings, respectively.
+As an additional example with substantially more training data, we use English
+LibriSpeech train-clean-100 \citep{panayotov2015librispeech}, with 28,539 recordings and approximately 100.6
+hours of audio. We use dev-clean for development and evaluate on test-clean
+and test-other. Dataset, recording, and language differences complicate direct
+attribution to resource availability. The English runs are in progress.
 
-% TODO: Add exact split counts, durations, preprocessing and dataset citations.
+\paragraph{Audio preprocessing}
+Audio is decoded with SoundFile, converted to mono by averaging channels when
+necessary, and resampled to 16~kHz. We compute 80-bin log-mel power
+spectrograms using a 25~ms window and a 10~ms hop. Before taking the logarithm,
+power values are floored at $10^{-5}$. Waveforms are padded within each batch.
+The encoder then subsamples the feature sequence by a factor of four.
+
+We apply per-utterance mean and variance normalization to each mel bin. To
+match the original Conformer recipe used in our experiments, the statistics
+are calculated using approximately the first quarter of the log-mel frames,
+because the frame count passed to normalization is the post-subsampling
+length. During training, SpecAugment applies one frequency mask of up to 12
+bins and one time mask of up to 2.5\% of the padded feature length. No
+SpecAugment is applied during evaluation.
+
+\paragraph{Text preprocessing}
+Welsh Common Voice rows are retained when the audio file exists and the
+transcript is nonempty after trimming surrounding whitespace. LibriSpeech
+transcripts are paired with their corresponding audio files. Transcripts are
+lowercased, and a separate character-level SentencePiece tokenizer is trained
+on each language's training transcripts. The tokenizers include an unknown
+token and use SentencePiece's whitespace representation. CTC uses a separate
+blank symbol; attention training adds beginning-of-sequence and end-of-sequence
+symbols. Punctuation and diacritics are retained where present. The reported
+raw WER and CER use lowercased references and decoded predictions without
+punctuation removal.
+
+% TODO: Add SentencePiece and SpecAugment citations and verify split
+% metadata against the final experiment artifacts.
 
 \subsection{Architecture and Training}
-All systems use a Conformer encoder initialized from scratch and character-level
-tokenization. The three training objectives are CTC, autoregressive Transformer
+All systems use the same Conformer encoder architecture, initialized from
+scratch. The Conformer combines self-attention for modeling long-range
+dependencies with convolution for capturing local patterns
+\citep{gulati2020conformer}. Our encoder begins with two convolutional
+subsampling layers, followed by 14 Conformer layers with a hidden dimension of
+256, four attention heads, and a feed-forward dimension of 1,024.
+
+We train three configurations. The CTC model uses a linear output head over
+character tokens and the blank symbol. The attention model uses a two-layer
+autoregressive Transformer decoder that attends to the encoder
+representations. The joint model uses both heads on the same encoder, as shown
+in Figure~\ref{fig:architecture}. All models are trained from scratch.
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{architecture.pdf}
+\caption{Shared encoder architecture and output heads. CTC-only and
+attention-only models use their respective head; joint training uses both.
+This diagram is a preliminary illustration.}
+\label{fig:architecture}
+\end{figure}
+
+The three training objectives are CTC, autoregressive Transformer
 cross-entropy, and a weighted combination of the two.
-% TODO: Detail architecture, loss reductions, optimizer, seeds and schedules.
+% TODO: Detail loss reductions, optimizer, seeds and schedules.
 \begin{equation}
 \mathcal{L}_{\mathrm{joint}} =
 \lambda\mathcal{L}_{\mathrm{CTC}} +
@@ -64,50 +192,111 @@ cross-entropy, and a weighted combination of the two.
 where $\lambda=0.5$ in the joint training experiment.
 
 \subsection{Decoding and Evaluation}
-We compare CTC and Transformer decoding with two-pass hybrid decoding. We also
-consider an external KenLM language model. Word error rate (WER) and character
-error rate (CER) are reported on held-out test sets.
-% TODO: Document beam widths, token pruning, validation selection and normalization.
-% TODO: Describe the Bangor LM provenance and potential Common Voice overlap.
+\paragraph{CTC decoding}
+Greedy decoding selects the most probable token at each frame and collapses the
+resulting alignment. Prefix beam search instead retains multiple partial
+transcripts and combines probabilities of alignments that yield the same prefix.
+Hannun et al.\ use prefix search with a language model for large-vocabulary
+speech recognition \citep{hannun2014firstpass}. We evaluate greedy CTC and
+CTC beam search, with and without an external language model.
+
+\paragraph{Attention decoding}
+The Transformer decoder can generate one token at a time by greedy selection
+or maintain multiple partial hypotheses using beam search. Attention-based
+speech recognition with beam search and language-model rescoring was studied
+in Listen, Attend and Spell \citep{chan2016listen}. We evaluate the
+attention head independently as well as in combination with CTC.
+
+\paragraph{Combining CTC and attention}
+For two-pass decoding, CTC beam search first generates candidate transcripts.
+The attention decoder then scores each candidate, and their scores are combined
+to rerank the list. We also investigate joint beam search, where attention
+scores and CTC prefix scores are combined during candidate generation, as in
+joint CTC/attention decoding \citep{hori2017joint}. The interpolation weight
+is selected on a development sample.
+
+\paragraph{External language model}
+For Welsh, we additionally use Bangor University's released five-gram language
+model \citep{bangor2026model} with KenLM, a library for efficient $n$-gram
+language-model queries \citep{heafield2011kenlm}. It contributes linguistic
+scores during CTC beam search and thus also affects the candidates available
+for two-pass rescoring. Since it uses external text, its results are reported
+separately. Its training data includes earlier Common Voice releases, so
+potential transcript overlap with our test set requires investigation.
+
+\paragraph{Metrics}
+We report word error rate (WER) and character error rate (CER) on held-out
+test sets. Both are based on the number of substitutions, deletions, and
+insertions divided by the number of reference units. Raw scores use lowercased
+text with punctuation retained. We additionally examine normalized scores
+that remove punctuation while retaining apostrophes, hyphens, and letters.
+% TODO: Document beam widths, pruning and development sample for each result.
 
 \section{Results}
-\subsection{Welsh}
+\subsection{Low-Resource Welsh ASR}
 \begin{table}[t]
 \centering
-\begin{tabular}{llrr}
+\begin{tabular}{lrrrr}
 \toprule
-Training & Decoding & WER & CER \\
+& \multicolumn{2}{c}{Without LM} & \multicolumn{2}{c}{With LM} \\
+Model and decoding & WER & CER & WER & CER \\
 \midrule
-CTC & CTC greedy & 81.68 & 32.71 \\
-Attention & Attention greedy & 124.23 & 81.31 \\
-Joint & CTC greedy & 79.57 & 31.39 \\
-Joint & Attention greedy & 76.94 & 33.35 \\
-Joint & Two-pass hybrid & 77.62 & 30.58 \\
+CTC, beam & 82.54 & 33.54 & 72.01 & 30.38 \\
+Attention, beam & 99.99 & 98.99 & 100.00 & 98.73 \\
+Joint, two-pass & \textbf{77.62} & \textbf{30.58}
+ & \textbf{69.11} & \textbf{29.02} \\
 \bottomrule
 \end{tabular}
-\caption{Preliminary Welsh test error rates (\%). The joint hybrid uses
-10\% CTC and 90\% attention in two-pass rescoring, selected on validation.}
+\caption{Welsh test WER and CER (\%) with and without Bangor KenLM. The
+joint model uses two-pass rescoring with 10\% CTC and 90\% attention,
+selected on a development sample. Attention-only beam search frequently
+terminated early.}
 \label{tab:welsh}
 \end{table}
-% TODO: Audit decoding implementations and reproduce reported scores.
+
+Table~\ref{tab:welsh} compares the three training objectives using
+their respective beam-based decoding procedures. Without an external language model,
+the joint model obtains 77.62\% WER and 30.58\% CER, compared with 82.54\%
+WER and 33.54\% CER for the CTC-only model. Adding KenLM reduces the CTC-only
+WER to 72.01\% and the joint two-pass WER to 69.11\%. These results suggest
+that external linguistic information helps both decoding configurations.
+
+The attention-only beam search yields approximately 100\% WER in both
+conditions. Its predictions were predominantly empty or punctuation-only,
+indicating early termination under the tested search settings. Its greedy
+decoder also produced 124.23\% WER, but the beam-search collapse requires
+further investigation before attributing the result solely to the training
+objective. Comparisons also involve different search procedures and beam
+settings. We use one run per condition, and potential overlap between
+KenLM training text and Common Voice test transcripts remains to be checked.
+% TODO: Audit decoding implementations and report uncertainty across seeds.
 
 \subsection{English}
-% TODO: Add 40-epoch results on test-clean and test-other when runs finish.
+The English experiments are in progress. This section will report results for
+the three training objectives on LibriSpeech test-clean and test-other after the
+40-epoch runs and their evaluations are complete.
 
-\section{Analysis}
-\subsection{Training Objective and Decoder}
-% TODO: Compare model outputs, WER, CER, and optimization behavior.
-\subsection{External Language Model}
-% TODO: Separate external-LM results and discuss possible test-text overlap.
-\subsection{Data Availability}
-% TODO: Consider matched-hour English subsets and multiple seeds.
+\subsection{Effect of Decoder Weights}
+We vary the interpolation between CTC and attention scores when decoding the
+joint Welsh model. For two-pass decoding, we select a weight using WER on a
+fixed sample of 320 development recordings. Figure~\ref{fig:weights} shows the
+results with and without KenLM. The attention weight is one minus the CTC
+weight; the KenLM contribution is added separately.
 
-\section{Limitations}
-Welsh Common Voice and English LibriSpeech differ in language, domain, speakers,
-recording conditions, transcript conventions, and amount of audio. Their
-comparison cannot isolate language-resource effects. Current results use a
-single training run per condition and require further verification.
-% TODO: Add decoding collapse, beam settings, uncertainty, and reproducibility.
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{decoder-weights.pdf}
+\caption{Raw WER (\%) for two-pass decoding on 320 Welsh development
+recordings. The CTC weight refers to interpolation with the attention score;
+the language-model contribution is additional.}
+\label{fig:weights}
+\end{figure}
+
+The smallest tested CTC weight, 0.10, gives the lowest development WER in both
+conditions. Differences between settings are small, particularly without the
+language model. Only the selected weight was evaluated on the full test set,
+so these development results do not establish how the other weights would
+perform on unseen data.
 
 \section{Ethics Statement}
 % TODO: Describe consent, data licenses, privacy, and potential harms.
@@ -115,7 +304,6 @@ single training run per condition and require further verification.
 \section{Conclusion}
 % TODO: Write after results are verified.
 
-% Uncomment after adding citations and bibliography entries.
-% \bibliographystyle{acl_natbib}
-% \bibliography{references}
+\bibliographystyle{acl_natbib}
+\bibliography{references}
 \end{document}
