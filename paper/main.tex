@@ -29,12 +29,16 @@ terminates early and requires further investigation.
 \end{abstract}
 
 \section{Introduction}
-% TODO: Motivate the task and define resource availability precisely.
+We define the supervised resource budget as the 11.6 hours of labeled Welsh
+speech used for training, without acoustic pretraining. External text is
+introduced only through the separately evaluated language model.
 This project asks how CTC and Transformer decoders compare when supervised
 speech data is limited. We study training objectives and inference procedures
 under a common encoder architecture.
 
-% TODO: State contributions only after the experiments are finalized.
+We compare three training objectives under a common encoder architecture,
+report their beam-based test performance with and without a language model,
+and examine score interpolation for the jointly trained model.
 
 In automatic speech recognition (ASR), the input is a sequence of acoustic
 features, whereas the target is a sequence of text tokens. These sequences
@@ -84,10 +88,13 @@ converted into a transcript by merging consecutive repeated tokens and
 removing blanks. Thus, multiple frame-level predictions can correspond to the
 same transcript.
 
-%These examples should be split in more visible lines%
-For example, both \texttt{c c a t} and
-\texttt{c $\epsilon$ a t} produce \texttt{cat}, where $\epsilon$ denotes
-the blank symbol. The probability assigned to \texttt{cat} includes the
+For example, the following distinct frame predictions both yield the same transcript:
+\begin{equation}
+\begin{aligned}
+\texttt{c c a t} &\;\longrightarrow\; \texttt{cat},\\
+\texttt{c }\epsilon\texttt{ a t} &\;\longrightarrow\; \texttt{cat}.
+\end{aligned}
+\end{equation} The probability assigned to \texttt{cat} includes the
 probabilities of both predictions and every other compatible alignment.
 
 Given acoustic input $x$ and its correct transcript $y$, CTC assigns the
@@ -116,9 +123,9 @@ P_{\mathrm{att}}(y\mid x)
 \begin{equation}
 \mathcal{L}_{\mathrm{att}}=-\log P_{\mathrm{att}}(y\mid x).
 \end{equation}
-% cite teacher forcing if you can find the orignal paper that introduce it or at least implement it for ASR task
 During training, the decoder is conditioned on the preceding reference tokens,
-a procedure known as teacher forcing. At inference, it uses its own predictions
+a procedure known as teacher forcing, also used in attention-based ASR
+\citep{chan2016listen}. At inference, it uses its own predictions
 and can generate a transcript using greedy or beam search.
 
 Early attention-based ASR systems such as Listen, Attend and Spell used a
@@ -155,14 +162,14 @@ We apply per-utterance mean and variance normalization to each mel bin. To
 match the original Conformer recipe used in our experiments, the statistics
 are calculated using approximately the first quarter of the log-mel frames,
 because the frame count passed to normalization is the post-subsampling
-length. During training, SpecAugment applies one frequency mask of up to 12
+length. During training, SpecAugment \citep{park2019specaugment} applies one frequency mask of up to 12
 bins and one time mask of up to 2.5\% of the padded feature length. No
 SpecAugment is applied during evaluation.
 
 \paragraph{Transcript preprocessing}
 Welsh Common Voice rows are retained when the audio file exists and the
 transcript is nonempty after trimming surrounding whitespace. Transcripts are
-lowercased, and a character-level SentencePiece tokenizer is trained on the
+lowercased, and a character-level SentencePiece tokenizer \citep{kudo2018sentencepiece} is trained on the
 Welsh training transcripts. The tokenizer includes an unknown token and uses
 SentencePiece's whitespace representation. CTC uses a separate
 blank symbol; attention training adds beginning-of-sequence and end-of-sequence
@@ -170,10 +177,7 @@ symbols. Punctuation and diacritics are retained where present. The reported
 raw WER and CER use lowercased references and decoded predictions without
 punctuation removal.
 
-% I thought we had move to character level tokens / predictions
-% Doesn't that make the sentence piece statement obsolete?
 
-% TODO: Add SpecAugment citations
 
 \subsection{Architecture and Training}
 All systems use the same Conformer encoder architecture, initialized from
@@ -199,7 +203,17 @@ This diagram is a preliminary illustration.}
 
 The three training objectives are CTC, autoregressive Transformer
 cross-entropy, and a weighted combination of the two.
-% TODO: Detail loss reductions, optimizer, seeds and schedules.
+All models are trained for 40 epochs with seed 0. AdamW uses
+$\beta_1=0.9$, $\beta_2=0.98$, $\epsilon=10^{-9}$ and weight decay 0.01.
+The learning rate warms up over 300 steps to $3\times10^{-4}$ and then
+follows cosine decay toward $10^{-5}$. Batches contain at most 180 seconds
+of audio and 48 utterances, with gradient norm clipping at 5.
+CTC loss is averaged after division by each target length; attention
+cross-entropy is averaged over non-padding target tokens, including EOS.
+Consequently, equal loss weights do not imply equal gradient contributions.
+The attention decoder has width 128, four heads and dropout 0.15.
+The CTC schedule counts generated batches; the attention and joint schedules
+estimate total steps from total audio duration and the batch duration budget.
 \begin{equation}
 \mathcal{L}_{\mathrm{joint}} =
 \lambda\mathcal{L}_{\mathrm{CTC}} +
@@ -246,7 +260,18 @@ test sets. Both are based on the number of substitutions, deletions, and
 insertions divided by the number of reference units. Raw scores use lowercased
 text with punctuation retained. We additionally examine normalized scores
 that remove punctuation while retaining apostrophes, hyphens, and letters.
-% TODO: Document beam widths, pruning and development sample for each result.
+CTC beam search uses width 32. Two-pass decoding retains up to 20
+candidates from a width-32 CTC beam, with history pruning disabled, and
+adds summed attention log probabilities without length normalization.
+The CTC interpolation weights tested are 0.10, 0.25, 0.50, 0.75 and 0.90
+on 320 development utterances sampled with seed 1234.
+Attention beam search uses width 8, expands the top 16 character candidates
+per hypothesis and allows up to 200 output tokens, also bounded by encoder
+length. EOS is scored at each step. KenLM uses scale 0.5 and word bonus 1.5;
+CTC decoding additionally uses the released unknown-word offset of $-10$.
+For CTC-only beam decoding, punctuation emissions are folded into blank
+in both LM conditions; joint decoding without LM retains the full alphabet.
+This preprocessing difference is another qualification of the comparison.
 
 \section{Results}
 \subsection{Low-Resource Welsh ASR}
@@ -310,7 +335,17 @@ so these development results do not establish how the other weights would
 perform on unseen data.
 
 \section{Ethics Statement}
-% TODO: Describe consent, data licenses, privacy, and potential harms.
+We use existing volunteered recordings from Common Voice, whose language
+datasets are released under CC0 \citep{commonvoice2026rights}. No new
+speaker recruitment or consent collection was conducted for this study.
+Voice recordings may remain identifying even when names are absent; our
+repository contains code and aggregate metrics rather than the recordings.
+We do not evaluate speaker identification. The high error rates make these
+models unsuitable for consequential transcription without human review.
+We have not measured performance across dialects or demographic groups,
+and aggregate results should not be taken as evidence of equal coverage.
+The provenance and license of the external Bangor model must be checked
+separately before redistribution.
 
 \section{Conclusion}
 In our Welsh experiments, the model trained with CTC alone substantially
@@ -328,6 +363,5 @@ not measure each decoder's contribution. Together, these findings suggest that
 CTC provides a useful training signal in this low-resource setting, while
 attention can contribute to recognition when trained jointly with CTC.
 
-\bibliographystyle{acl_natbib}
 \bibliography{references}
 \end{document}
