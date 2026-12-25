@@ -5,13 +5,13 @@ import sys
 import numpy as np
 import torch
 import wandb
-from evaluate_bangor import DIR as BANGOR, normalize
+from scripts.evaluate_bangor import DIR as BANGOR, normalize
 sys.path.insert(0, str(BANGOR / "packages"))
 import kenlm
-from compare_welsh_decoders import metrics
-from evaluate_joint_beam import PARAMS, extend
-from train_welsh_end_to_end import ROOT, dataset, encode, new_model, recipe
-from welsh_decoders import sp, BLANK, BOS, EOS, PAD
+from scripts.compare_welsh_decoders import metrics
+from scripts.evaluate_joint_beam import PARAMS, extend
+from src.training.conformer import ROOT, dataset, encode, new_model, recipe
+from src.training.frozen_decoder import sp, BLANK, BOS, EOS, PAD
 
 OUT = ROOT / "missing-beams"
 SETTINGS = dict(beam=8, prebeam=16, alpha=0.5, beta=1.5, joint_ctc_weight=0.1)
@@ -66,7 +66,7 @@ def decode(model, state, length, logp, ctc_weight, lm):
 def evaluate(name, checkpoint, weight, use_lm):
     folder = OUT / name
     folder.mkdir(parents=True, exist_ok=True)
-    model = new_model("cpu").eval()
+    model = new_model("cpu", BLANK).eval()
     model.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True)["model"])
     mel = recipe.torchaudio.transforms.MelSpectrogram(16000, n_fft=400, hop_length=160, n_mels=80)
     lm = kenlm.Model(str(BANGOR / "lm.bin")) if use_lm else None
@@ -106,4 +106,4 @@ if __name__ == "__main__":
     evaluate("attention-beam", attention, 0., False)
     evaluate("attention-beam-kenlm", attention, 0., True)
     evaluate("joint-beam-kenlm", joint, SETTINGS["joint_ctc_weight"], True)
-    import plot_welsh_results
+    from scripts import plot_welsh_results

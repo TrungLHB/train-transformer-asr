@@ -5,13 +5,9 @@ Smoke test:   py -3.12 train_stt.py --smoke
 Resume:       py -3.12 train_stt.py --sets ... --epochs 40 --resume
 Pause:        create C:\\Users\\stavi\\Projects\\stt-scratch\\pause_stt.flag (saves at the end of the step and exits)
 
-GPU 0 (RTX 4060) only. CUDA_VISIBLE_DEVICES is set BEFORE torch is imported and the device name is
-asserted, so this file can never touch the RTX 5070 (GPU 1, LM 4 / Stavion's gaming card).
+Device visibility is controlled by the caller or cluster scheduler.
 """
 import os
-
-os.environ['CUDA_VISIBLE_DEVICES'] = '0'          # MUST be before torch
-os.environ.setdefault('CUDA_DEVICE_ORDER', 'PCI_BUS_ID')
 
 import argparse
 import glob

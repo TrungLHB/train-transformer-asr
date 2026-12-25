@@ -1,5 +1,7 @@
 # train-transformer-asr
 
+See the [Welsh ASR paper](paper/main.pdf), [LaTeX source](paper/main.tex), [aggregate results](results/) and [experiment guide](EXPERIMENTS.md) for the from-scratch CTC, attention and joint comparisons. The guide also covers LibriSpeech and English Common Voice. The YAML pipeline documented below is a separate baseline.
+
 Train an ASR model from scratch for a low resource language, comparing transformer decoding vs CTC.
 
 ---

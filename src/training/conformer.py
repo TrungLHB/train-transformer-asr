@@ -4,20 +4,24 @@ import copy
 import json
 import math
 import random
+from functools import lru_cache
 
 import torch
 import wandb
 from torch.nn import functional as F
 from rapidfuzz.distance import Levenshtein
-from train_welsh_conformer import WelshAudioDataset, SPEC_AUGMENT, asr, recipe
-from welsh_decoders import (OUTPUT, TRAIN, PARAMS as DECODER, Transformer,
-                            BLANK, BOS, EOS, PAD, sp)
+
+from src.data.audio import AudioDataset
+from src.training.welsh_ctc import (
+    OUTPUT, PARAMS as TRAIN, SPEC_AUGMENT, asr, recipe, spm, character_tokenizer,
+)
+from src.models.character_decoder import PARAMS as DECODER, Transformer
 
 PARAMS = {**TRAIN, "seed": 0, "attention_ctc_weight": 0., "joint_ctc_weight": 0.5}
 ROOT = OUTPUT / "end-to-end"
 
 
-def new_model(device, blank=BLANK, weight=0.5, max_tokens=256):
+def new_model(device, blank, weight=0.5, max_tokens=256):
     # The same seed and construction order reproduce the CTC encoder initialization.
     torch.manual_seed(PARAMS["seed"])
     random.seed(PARAMS["seed"])
@@ -65,11 +69,21 @@ def training_loss(model, mel, batch, weight, rng):
     return (1-weight)*attention + weight*ctc, stats
 
 
+@lru_cache
+def welsh_tokenizer():
+    path = OUTPUT / "welsh_char.model"
+    if not path.exists():
+        root = asr.find_dataset_root(asr.DEFAULT_DATA_DIR)
+        path = character_tokenizer(asr.read_rows(root, "train"))
+    return spm.SentencePieceProcessor(model_file=str(path))
+
+
 def dataset(split):
+    sp = welsh_tokenizer()
     rows = asr.read_rows(asr.find_dataset_root(asr.DEFAULT_DATA_DIR), split)
     items = [(r["path"], sp.encode(r["sentence"].lower())) for r in rows]
     durations = [recipe.sf.info(path).duration for path, _ in items]
-    return rows, WelshAudioDataset(items), durations
+    return rows, AudioDataset(items), durations
 
 
 def loader(data, groups):
@@ -78,7 +92,7 @@ def loader(data, groups):
 
 
 @torch.no_grad()
-def evaluate(model, mel, split_data, weight, path=None, tokenizer=sp):
+def evaluate(model, mel, split_data, weight, path=None, *, tokenizer):
     model.eval()
     if weight < 1:
         decoder = copy.deepcopy(model.attention).cpu()
@@ -112,8 +126,10 @@ def evaluate(model, mel, split_data, weight, path=None, tokenizer=sp):
     return scores
 
 
-def fit(name, weight, *, root=ROOT, tokenizer=sp, get_data=dataset, corpus="welsh",
+def fit(name, weight, *, root=ROOT, tokenizer=None, get_data=dataset, corpus="welsh",
         splits=("dev","test"), max_tokens=256):
+    if tokenizer is None:
+        tokenizer = welsh_tokenizer()
     p = PARAMS
     folder = root / name
     primary = "ctc_wer" if weight == 1 else "attention_wer"
@@ -180,16 +196,7 @@ def fit(name, weight, *, root=ROOT, tokenizer=sp, get_data=dataset, corpus="wels
                 best = scores[primary]
                 torch.save(saved, folder / "best.pt")
         for split in splits:
-            scores = evaluate(model, mel, get_data(split), weight, folder / (split+".jsonl"), tokenizer)
+            scores = evaluate(model, mel, get_data(split), weight, folder / (split+".jsonl"), tokenizer=tokenizer)
             print(name, split, scores, flush=True)
             run.log({"full/"+split+"_"+k:v for k,v in scores.items()})
             (folder / (split+".json")).write_text(json.dumps(scores, indent=2))
-
-
-if __name__ == "__main__":
-    torch.set_num_threads(2)
-    torch.backends.cuda.enable_flash_sdp(False)
-    torch.backends.cuda.enable_mem_efficient_sdp(False)
-    torch.backends.cuda.enable_cudnn_sdp(False)
-    fit("attention", PARAMS["attention_ctc_weight"])
-    fit("joint", PARAMS["joint_ctc_weight"])

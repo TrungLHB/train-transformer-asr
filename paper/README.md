@@ -5,7 +5,7 @@ The included ACL style file is from the official ACL style repository.
 The draft uses anonymous review formatting. Set the ACL package option to
 `final` when preparing a non-anonymous version.
 
-The Welsh scores are preliminary and the English results are pending.
+The paper reports Welsh results. English experiments are maintained separately.
 Verify metrics, decoding implementations, data provenance and all citations
 before submission. See the TODO comments throughout the manuscript.
 

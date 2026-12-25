@@ -205,3 +205,24 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Local ASR experiments
+.venv*/
+__pycache__/
+*.py[cod]
+*.pt
+*.pth
+*.safetensors
+*.tar.gz
+wandb/
+/data/
+cv_data*/
+experiments/
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+*.model
+*.vocab
+/checkpoints/

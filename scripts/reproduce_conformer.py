@@ -2,17 +2,13 @@
 import argparse
 import json
 import re
-import sys
 from pathlib import Path
 
 import torch
 import wandb
-from train_asr_model_from_scracth import load_env_file
+from src.training.common_voice import load_env_file
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT / "external/stt-from-scratch"))
-import train_stt as recipe
-import transcribe as inference
+from src.models.conformer_recipe import ROOT, recipe, inference
 import sentencepiece as spm
 
 # Preserve published optimization, batching, normalization quirk and tokenizer.

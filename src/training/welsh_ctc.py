@@ -8,12 +8,11 @@ from pathlib import Path
 import torch
 import wandb
 import sentencepiece as spm
-import reproduce_conformer as reproduction
-import train_asr_model_from_scracth as asr
+from src.data.audio import AudioDataset
+from src.models.conformer_recipe import recipe, inference
+from src.training import common_voice as asr
 
-recipe = reproduction.recipe
-inference = reproduction.inference
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "experiments/welsh-conformer-char"
 
 PARAMS = {
@@ -26,19 +25,6 @@ PARAMS = {
     "stop_after_epoch": 40,
 }
 SPEC_AUGMENT = dict(freq_masks=1, freq_width=12, time_masks=1, time_frac=0.025)
-
-
-class WelshAudioDataset(torch.utils.data.Dataset):
-    """Keep SoundFile decoding/resampling on CPU in DataLoader workers."""
-    def __init__(self, items):
-        self.items = items
-
-    def __len__(self):
-        return len(self.items)
-
-    def __getitem__(self, index):
-        path, ids = self.items[index]
-        return asr.load_audio(path), torch.tensor(ids, dtype=torch.long)
 
 
 def character_tokenizer(train_rows):
@@ -71,7 +57,7 @@ def main():
     recipe.SPM_MODEL = str(tokenizer_path)
     recipe.DUR_CACHE = str(OUTPUT / "logs/durations.json")
     recipe.parse_args = lambda: argparse.Namespace(**PARAMS)
-    recipe.AudioDataset = WelshAudioDataset
+    recipe.AudioDataset = AudioDataset
     recipe.spec_augment = partial(recipe.spec_augment, **SPEC_AUGMENT)
 
     def build_manifest(splits, tokenizer):

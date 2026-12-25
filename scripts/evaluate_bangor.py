@@ -10,7 +10,7 @@ import numpy as np
 import torch
 import wandb
 from rapidfuzz.distance import Levenshtein
-from train_welsh_conformer import OUTPUT, PARAMS as TRAIN, asr, inference, recipe, spm
+from src.training.welsh_ctc import OUTPUT, PARAMS as TRAIN, asr, inference, recipe, spm
 
 DIR = OUTPUT.parent / "bangor"
 sys.path.insert(0, str(DIR / "packages"))

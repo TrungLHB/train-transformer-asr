@@ -15,7 +15,7 @@ import tarfile
 from pathlib import Path
 
 import wandb
-import soundfile as sf
+from src.data.audio import load_audio, SAMPLE_RATE
 import torch
 import torchaudio
 from jiwer import wer
@@ -24,7 +24,7 @@ from torch.nn.utils.rnn import pad_sequence
 from torch.utils.data import DataLoader, Dataset, RandomSampler
 
 
-SCRIPT_DIR = Path(__file__).resolve().parent
+SCRIPT_DIR = Path(__file__).resolve().parents[2]
 
 
 def load_env_file() -> None:
@@ -43,7 +43,6 @@ load_env_file()
 DEFAULT_ARCHIVE = SCRIPT_DIR / "1789493382724-cv-corpus-27.0-2026-09-11-cy.tar.gz"
 DEFAULT_DATA_DIR = SCRIPT_DIR / "cv_data"
 DEFAULT_OUTPUT_DIR = SCRIPT_DIR / "shared_encoder_asr.pt"
-SAMPLE_RATE = 16_000
 PAD, BOS, EOS, UNK = 0, 1, 2, 3
 
 
@@ -96,16 +95,6 @@ def make_vocab(rows: list[dict[str, str]]) -> tuple[dict[str, int], list[str]]:
 
 def encode(text: str, vocab: dict[str, int]) -> list[int]:
     return [vocab.get(char, UNK) for char in text]
-
-
-def load_audio(path: str) -> Tensor:
-    samples, sample_rate = sf.read(path, dtype="float32", always_2d=True)
-    audio = torch.from_numpy(samples.T.copy())
-    if audio.shape[0] > 1:
-        audio = audio.mean(dim=0, keepdim=True)
-    if sample_rate != SAMPLE_RATE:
-        audio = torchaudio.transforms.Resample(sample_rate, SAMPLE_RATE)(audio)
-    return audio.squeeze(0)
 
 
 class CommonVoice(Dataset):

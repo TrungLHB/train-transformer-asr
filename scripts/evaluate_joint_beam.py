@@ -5,9 +5,9 @@ import random
 import numpy as np
 import torch
 import wandb
-from compare_welsh_decoders import metrics
-from train_welsh_end_to_end import ROOT, dataset, encode, new_model, recipe
-from welsh_decoders import sp, BLANK, BOS, EOS, PAD
+from scripts.compare_welsh_decoders import metrics
+from src.training.conformer import ROOT, dataset, encode, new_model, recipe
+from src.training.frozen_decoder import sp, BLANK, BOS, EOS, PAD
 
 PARAMS = dict(beam=8, prebeam=16, dev_size=320, seed=1234,
               ctc_weights=[0.1, 0.3, 0.5, 0.7], max_tokens=200)
@@ -104,7 +104,7 @@ def run_split(split, model, mel, weights, run):
 def main():
     torch.set_num_threads(1)
     OUT.mkdir(exist_ok=True)
-    model = new_model("cpu").eval()
+    model = new_model("cpu", BLANK).eval()
     model.load_state_dict(torch.load(ROOT / "joint/latest.pt", map_location="cpu", weights_only=True)["model"])
     mel = recipe.torchaudio.transforms.MelSpectrogram(16000, n_fft=400, hop_length=160, n_mels=80)
     with wandb.init(project="welsh-asr", name="joint-prefix-beam", mode="online", config=PARAMS) as run:

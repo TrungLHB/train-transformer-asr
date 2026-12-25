@@ -3,8 +3,6 @@
 80-dim log-mel (16 kHz, 25 ms window, 10 ms hop) -> 2x Conv2d stride-2 subsampling (4x in
 time) -> torchaudio Conformer encoder -> linear over 256 SentencePiece ids + CTC blank.
 
-Nothing here touches the GPU except forward(); CUDA_VISIBLE_DEVICES is pinned in train_stt.py
-before torch is imported, so this module can never see the RTX 5070.
 """
 import math
 

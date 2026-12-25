@@ -6,11 +6,11 @@ import numpy as np
 import torch
 import wandb
 from torch.nn import functional as F
-from evaluate_bangor import DIR as BANGOR
+from scripts.evaluate_bangor import DIR as BANGOR
 from pyctcdecode import build_ctcdecoder
-from compare_welsh_decoders import metrics
-from train_welsh_end_to_end import ROOT, dataset, encode, new_model, recipe
-from welsh_decoders import sp, BLANK, BOS, EOS, PAD
+from scripts.compare_welsh_decoders import metrics
+from src.training.conformer import ROOT, dataset, encode, new_model, recipe
+from src.training.frozen_decoder import sp, BLANK, BOS, EOS, PAD
 
 SOURCE = ROOT / "joint"
 OUT = SOURCE / "decoding"
@@ -109,7 +109,7 @@ def main():
     OUT.mkdir(exist_ok=True)
     saved = torch.load(SOURCE / "latest.pt", map_location="cpu", weights_only=True)
     assert saved["epoch"] == 40 and saved["config"]["ctc_weight"] == 0.5
-    model = new_model("cpu").eval()
+    model = new_model("cpu", BLANK).eval()
     model.load_state_dict(saved["model"])
     del saved
     mel = recipe.torchaudio.transforms.MelSpectrogram(16000, n_fft=400, hop_length=160, n_mels=80)

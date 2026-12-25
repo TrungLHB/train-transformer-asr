@@ -5,9 +5,9 @@ import numpy as np
 import torch
 import wandb
 from torch.nn import functional as F
-from evaluate_bangor import normalize
+from scripts.evaluate_bangor import normalize
 from rapidfuzz.distance import Levenshtein
-from welsh_decoders import BLANK, BOS, EOS, PAD, DIR, PARAMS, Transformer, batches, sp
+from src.training.frozen_decoder import BLANK, BOS, EOS, PAD, DIR, PARAMS, Transformer, batches, sp
 
 
 def prefix_beam(logp):
@@ -97,7 +97,7 @@ def decode(model, split):
 def main():
     torch.set_num_threads(1)
     saved = torch.load(DIR / "attention.pt", map_location="cpu", weights_only=True)
-    model = Transformer().eval()
+    model = Transformer(BLANK).eval()
     model.load_state_dict(saved["model"])
     with wandb.init(project="welsh-asr", name="welsh-transformer-hybrid", mode="online",
                     config={**PARAMS, "selected_epoch": saved["epoch"]}) as run:
