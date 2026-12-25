@@ -25,8 +25,7 @@ Welsh Common Voice speech. On the Welsh test set, CTC beam decoding yields
 82.54\% word error rate (WER), while two-pass decoding of the joint model
 yields 77.62\%. With an external language model, these scores decrease to
 72.01\% and 69.11\%, respectively. Attention-only beam search frequently
-terminates early and requires further investigation. English LibriSpeech
-experiments with more training data are in progress.
+terminates early and requires further investigation.
 \end{abstract}
 
 \section{Introduction}
@@ -56,8 +55,30 @@ attending to the encoder representations. These differences motivate our
 comparison of their training objectives and decoding behavior.
 
 \section{Background and Related Work}
-% TODO: Add verified citations for CTC, attention-based ASR, Conformer,
-% Common Voice, LibriSpeech, and language-model-assisted decoding.
+\subsection{Welsh and Speech Resources}
+Welsh is a Brittonic Celtic language spoken primarily in Wales. In the 2021
+census, approximately 538,300 residents of Wales aged three or older were
+reported as able to speak Welsh, representing 17.8\% of that population
+\citep{welshgov2021census}. This figure describes reported language ability
+and is not a measure of available speech data.
+
+Welsh has a number of phonetic and phonological features relevant to speech
+recognition. These include the voiceless lateral fricative written
+\textit{ll}, as well as vowel contrasts and pronunciations that vary between
+northern and southern varieties. Welsh also has initial consonant mutation,
+in which a word's initial consonant can change in particular grammatical
+contexts \citep{bell2023northern}. Such variation may affect the relationship
+between acoustic observations and written forms, although we do not separately
+measure its effect in this study.
+
+Welsh speech technology has relied on community and institutional efforts to
+collect transcribed speech. For example, the Paldaruo corpus reported 40
+hours from 564 contributors in its 2018 release \citep{cooper2019paldaruo}.
+The training split used in our experiments contains approximately 11.6 hours
+of speech. We describe this particular supervised setting as low-resource;
+the amount of data in this split should not be interpreted as the total
+speech data available for Welsh.
+
 \subsection{Connectionist Temporal Classification}
 Connectionist temporal classification (CTC) predicts a distribution over
 tokens and a blank symbol at each encoder frame. A frame-level alignment is
@@ -119,15 +140,10 @@ with either objective alone.
 
 \section{Experimental Setup}
 \subsection{Datasets}
-Our primary experiments use the Common Voice 27 scripted Welsh training split
+Our experiments use the Common Voice 27 scripted Welsh training split
 \citep{ardila2020common},
 containing 8,044 recordings and approximately 11.6 hours of audio. Its
 development and test splits contain 5,407 and 5,417 recordings, respectively.
-As an additional example with substantially more training data, we use English
-LibriSpeech train-clean-100 \citep{panayotov2015librispeech}, with 28,539 recordings and approximately 100.6
-hours of audio. We use dev-clean for development and evaluate on test-clean
-and test-other. Dataset, recording, and language differences complicate direct
-attribution to resource availability. The English runs are in progress.
 
 \paragraph{Audio preprocessing}
 Audio is decoded with SoundFile, converted to mono by averaging channels when
@@ -146,11 +162,10 @@ SpecAugment is applied during evaluation.
 
 \paragraph{Text preprocessing}
 Welsh Common Voice rows are retained when the audio file exists and the
-transcript is nonempty after trimming surrounding whitespace. LibriSpeech
-transcripts are paired with their corresponding audio files. Transcripts are
-lowercased, and a separate character-level SentencePiece tokenizer is trained
-on each language's training transcripts. The tokenizers include an unknown
-token and use SentencePiece's whitespace representation. CTC uses a separate
+transcript is nonempty after trimming surrounding whitespace. Transcripts are
+lowercased, and a character-level SentencePiece tokenizer is trained on the
+Welsh training transcripts. The tokenizer includes an unknown token and uses
+SentencePiece's whitespace representation. CTC uses a separate
 blank symbol; attention training adds beginning-of-sequence and end-of-sequence
 symbols. Punctuation and diacritics are retained where present. The reported
 raw WER and CER use lowercased references and decoded predictions without
@@ -236,6 +251,7 @@ that remove punctuation while retaining apostrophes, hyphens, and letters.
 \subsection{Low-Resource Welsh ASR}
 \begin{table}[t]
 \centering
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{lrrrr}
 \toprule
 & \multicolumn{2}{c}{Without LM} & \multicolumn{2}{c}{With LM} \\
@@ -246,7 +262,7 @@ Attention, beam & 99.99 & 98.99 & 100.00 & 98.73 \\
 Joint, two-pass & \textbf{77.62} & \textbf{30.58}
  & \textbf{69.11} & \textbf{29.02} \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \caption{Welsh test WER and CER (\%) with and without Bangor KenLM. The
 joint model uses two-pass rescoring with 10\% CTC and 90\% attention,
 selected on a development sample. Attention-only beam search frequently
@@ -270,11 +286,6 @@ objective. Comparisons also involve different search procedures and beam
 settings. We use one run per condition, and potential overlap between
 KenLM training text and Common Voice test transcripts remains to be checked.
 % TODO: Audit decoding implementations and report uncertainty across seeds.
-
-\subsection{English}
-The English experiments are in progress. This section will report results for
-the three training objectives on LibriSpeech test-clean and test-other after the
-40-epoch runs and their evaluations are complete.
 
 \subsection{Effect of Decoder Weights}
 We vary the interpolation between CTC and attention scores when decoding the
@@ -302,7 +313,20 @@ perform on unseen data.
 % TODO: Describe consent, data licenses, privacy, and potential harms.
 
 \section{Conclusion}
-% TODO: Write after results are verified.
+In our Welsh experiments, the model trained with CTC alone substantially
+outperformed the attention-only model under the evaluated decoding settings.
+The attention-only beam search frequently terminated early, so further work is
+needed to determine how much of this gap is due to the training objective
+rather than decoding.
+
+The jointly trained model achieved lower error rates than the CTC-only model
+in our beam-based comparison, both with and without an external language
+model. In two-pass decoding, the lowest development WER among the tested
+settings used a higher interpolation weight for the attention score than for
+the CTC score. The scores may have different scales, so the weights alone do
+not measure each decoder's contribution. Together, these findings suggest that
+CTC provides a useful training signal in this low-resource setting, while
+attention can contribute to recognition when trained jointly with CTC.
 
 \bibliographystyle{acl_natbib}
 \bibliography{references}
