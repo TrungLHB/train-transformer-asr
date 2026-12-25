@@ -67,24 +67,25 @@ recognition. These include the voiceless lateral fricative written
 \textit{ll}, as well as vowel contrasts and pronunciations that vary between
 northern and southern varieties. Welsh also has initial consonant mutation,
 in which a word's initial consonant can change in particular grammatical
-contexts \citep{bell2023northern}. Such variation may affect the relationship
-between acoustic observations and written forms, although we do not separately
-measure its effect in this study.
+contexts \citep{bell2023northern}.
 
 Welsh speech technology has relied on community and institutional efforts to
 collect transcribed speech. For example, the Paldaruo corpus reported 40
 hours from 564 contributors in its 2018 release \citep{cooper2019paldaruo}.
 The training split used in our experiments contains approximately 11.6 hours
-of speech. We describe this particular supervised setting as low-resource;
+of speech. While we describe this particular supervised setting as low-resource,
 the amount of data in this split should not be interpreted as the total
 speech data available for Welsh.
 
 \subsection{Connectionist Temporal Classification}
 Connectionist temporal classification (CTC) predicts a distribution over
-tokens and a blank symbol at each encoder frame. A frame-level alignment is
+tokens and a blank symbol ($\epsilon$) at each encoder frame. A frame-level alignment is
 converted into a transcript by merging consecutive repeated tokens and
 removing blanks. Thus, multiple frame-level predictions can correspond to the
-same transcript. For example, both \texttt{c c a t} and
+same transcript.
+
+%These examples should be split in more visible lines%
+For example, both \texttt{c c a t} and
 \texttt{c $\epsilon$ a t} produce \texttt{cat}, where $\epsilon$ denotes
 the blank symbol. The probability assigned to \texttt{cat} includes the
 probabilities of both predictions and every other compatible alignment.
@@ -96,9 +97,6 @@ alignments. Its training objective is the negative log-likelihood
 \begin{equation}
 \mathcal{L}_{\mathrm{CTC}}=-\log P_{\mathrm{CTC}}(y\mid x).
 \end{equation}
-For instance, transcript probabilities of $0.8$ and $0.1$ correspond to losses
-of approximately $0.22$ and $2.30$, respectively. Higher probability assigned
-to the correct transcript therefore produces a lower loss.
 
 The number of possible alignments grows rapidly with sequence length. CTC uses
 dynamic programming to combine probabilities of partial alignments as it
@@ -118,6 +116,7 @@ P_{\mathrm{att}}(y\mid x)
 \begin{equation}
 \mathcal{L}_{\mathrm{att}}=-\log P_{\mathrm{att}}(y\mid x).
 \end{equation}
+% cite teacher forcing if you can find the orignal paper that introduce it or at least implement it for ASR task
 During training, the decoder is conditioned on the preceding reference tokens,
 a procedure known as teacher forcing. At inference, it uses its own predictions
 and can generate a transcript using greedy or beam search.
@@ -160,7 +159,7 @@ length. During training, SpecAugment applies one frequency mask of up to 12
 bins and one time mask of up to 2.5\% of the padded feature length. No
 SpecAugment is applied during evaluation.
 
-\paragraph{Text preprocessing}
+\paragraph{Transcript preprocessing}
 Welsh Common Voice rows are retained when the audio file exists and the
 transcript is nonempty after trimming surrounding whitespace. Transcripts are
 lowercased, and a character-level SentencePiece tokenizer is trained on the
@@ -171,8 +170,10 @@ symbols. Punctuation and diacritics are retained where present. The reported
 raw WER and CER use lowercased references and decoded predictions without
 punctuation removal.
 
-% TODO: Add SentencePiece and SpecAugment citations and verify split
-% metadata against the final experiment artifacts.
+% I thought we had move to character level tokens / predictions
+% Doesn't that make the sentence piece statement obsolete?
+
+% TODO: Add SpecAugment citations
 
 \subsection{Architecture and Training}
 All systems use the same Conformer encoder architecture, initialized from
@@ -285,7 +286,6 @@ further investigation before attributing the result solely to the training
 objective. Comparisons also involve different search procedures and beam
 settings. We use one run per condition, and potential overlap between
 KenLM training text and Common Voice test transcripts remains to be checked.
-% TODO: Audit decoding implementations and report uncertainty across seeds.
 
 \subsection{Effect of Decoder Weights}
 We vary the interpolation between CTC and attention scores when decoding the
