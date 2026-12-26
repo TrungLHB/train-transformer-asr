@@ -1,0 +1,14 @@
+{
+  "greedy/wer": 0.8167629822562266,
+  "greedy/cer": 0.3271229149942021,
+  "greedy/normalized_wer": 0.8052989296324936,
+  "greedy/normalized_cer": 0.32379646556977454,
+  "beam/wer": 0.8254313853166205,
+  "beam/cer": 0.3354257723069604,
+  "beam/normalized_wer": 0.8009645517072972,
+  "beam/normalized_cer": 0.321065661182206,
+  "bangor/wer": 0.7200879049324435,
+  "bangor/cer": 0.30377159337555376,
+  "bangor/normalized_wer": 0.6773025110903097,
+  "bangor/normalized_cer": 0.2879875076173065
+}
